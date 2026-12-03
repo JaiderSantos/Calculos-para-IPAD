@@ -1,0 +1,41 @@
+ÁLGEBRA LINEAL SIMBÓLICA — VERSIÓN WEB PARA iPAD
+================================================
+Es una página web (HTML + JavaScript). El motor es Python con SymPy, que corre dentro del
+navegador mediante Pyodide. Incluye resultados en LaTeX (KaTeX), botón «Ver pasos» en cada
+cálculo, teclado de símbolos, editor de matrices táctil, panel de funciones y ejemplos.
+
+IMPORTANTE: una página web no se "instala" abriendo el archivo. Hay que ponerla en un sitio
+web (gratis). Luego se abre en Safari y se añade a la pantalla de inicio.
+
+1) PUBLICARLA (elige una)
+   a) Netlify Drop: entra a https://app.netlify.com/drop y arrastra la carpeta "web" completa.
+      Te da una dirección https://... . (Crea una cuenta gratis para que no caduque.)
+   b) GitHub Pages: crea un repositorio, sube TODO el contenido de esta carpeta (sin la carpeta
+      contenedora; index.html debe quedar en la raíz) y en Settings → Pages elige la rama main.
+   c) Cloudflare Pages / Vercel: igual, subiendo esta carpeta como sitio estático.
+   Debe ser https (todas las anteriores lo son).
+
+2) INSTALAR EN EL iPad
+   Abre la dirección en Safari → botón Compartir → «Añadir a pantalla de inicio».
+   La primera vez, abre la app con internet y espera a que el estado diga «Listo»: descarga
+   unos 40 MB (Python + SymPy). Después funciona sin conexión.
+
+3) USO
+   - Escribe abajo y pulsa «Calcular» (o Intro). La barra de símbolos inserta [[ ]], ^, π, θ, λ…
+   - Mientras escribes aparecen sugerencias de funciones. «Ejemplos» y «Ayuda» (help).
+   - ▸ Ver pasos: despliega el procedimiento de ese cálculo.
+   - Si un cálculo tarda mucho, el botón se convierte en «Cancelar» (se conservan las variables).
+   - Variables y Funciones: botones arriba (en pantalla ancha se ven siempre a los lados).
+
+4) SI ACTUALIZAS ARCHIVOS
+   Cambia el número de CACHE en sw.js (por ejemplo algebra-v2) para que el iPad descargue la
+   versión nueva. La sintaxis de comandos es la misma que en la versión de escritorio.
+
+GRÁFICAS
+   plot, plot_param, plot3d, contour, implicit, field, stream, plot_vectors, linear_map
+   (menú Ejemplos → Gráfica…). Se pueden mover/girar con el dedo; las 3D usan WebGL.
+
+LIMITACIONES
+   - Es más lenta que en el computador (SymPy dentro del navegador).
+   - Para usarla hace falta internet la primera vez (descarga Pyodide desde cdn.jsdelivr.net).
+   - Pyodide fija la versión de SymPy (en worker.js: PYODIDE_VERSION).
