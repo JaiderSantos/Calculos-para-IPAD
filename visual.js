@@ -1,4 +1,13 @@
 /* Editor visual de ecuaciones (MathLive) — modo opcional. Carga mathlive bajo demanda. */
+const NUM_LAYOUT = {
+  label: "123", tooltip: "Números y operaciones",
+  rows: [
+    [{latex: "x"}, {latex: "n"}, "[separator]", "[7]", "[8]", "[9]", "[/]", "[separator]", {latex: "\\mathrm{e}", variants: ["\\exp"]}, {latex: "\\mathrm{i}"}, {latex: "\\pi"}],
+    [{latex: "<"}, {latex: ">"}, "[separator]", "[4]", "[5]", "[6]", "[*]", "[separator]", {latex: "#@^{2}"}, {latex: "#@^{#?}"}, {latex: "\\sqrt{#0}"}],
+    [{latex: "("}, {latex: ")"}, "[separator]", "[1]", "[2]", "[3]", "[-]", "[separator]", {latex: "\\int_{#?}^{#?}#0\\,dx"}, {latex: "\\sum_{k=#?}^{#?}#0"}, "[backspace]"],
+    [{latex: "|#0|"}, {latex: "\\frac{#0}{#?}"}, "[separator]", "[0]", "[.]", "[=]", "[+]", "[separator]", "[left]", "[right]", "[return]"]
+  ]
+};
 const VIS = (function () {
   let mf = null, loading = null, active = false;
   const $ = id => document.getElementById(id);
@@ -36,6 +45,7 @@ const VIS = (function () {
     mf.setAttribute("math-virtual-keyboard-policy", "manual");
     mf.mathVirtualKeyboardPolicy = "manual";
     mf.smartFence = true; mf.smartMode = false; mf.inlineShortcuts = Object.assign({}, mf.inlineShortcuts, {"pi": "\\pi", "oo": "\\infty", "sqrt": "\\sqrt{#0}", "sum": "\\sum_{k=#?}^{#?}#0", "int": "\\int_{#?}^{#?}#0\\,dx", "lim": "\\lim_{x\\to #?}#0"});
+    window.mathVirtualKeyboard.layouts = [NUM_LAYOUT, "alphabetic", "greek"];
     mf.addEventListener("input", conv);
     mf.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); $("go").click(); } });
     const bar = $("vtools");

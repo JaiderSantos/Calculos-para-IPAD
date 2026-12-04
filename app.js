@@ -23,14 +23,6 @@ function tex(target, src, display = true) {
   catch (e) { return false; }
 }
 function addInfo(t) { $("out").appendChild(el("div", "info", t)); scrollEnd(); }
-function addWelcome() {
-  const w = el("div", "welcome");
-  w.innerHTML = '<h1>Álgebra Lineal Simbólica</h1><div>Matrices y vectores <b>simbólicos</b> (letras, fracciones y raíces exactas) y numéricos.</div>' +
-    '<div style="margin-top:8px">• Define: <code>A = [[a,b],[c,d]]</code> &nbsp; <code>v = [1,2,3]</code><br>' +
-    '• Opera: <code>A*B</code>, <code>A^-1</code>, <code>A^T</code>, <code>det(A)</code>, <code>eigenvects(A)</code>…<br>' +
-    '• Bajo cada resultado, <b>▸ Ver pasos</b> muestra el procedimiento. Usa <b>Ejemplos</b> y <b>Ayuda</b>.</div>';
-  $("out").appendChild(w);
-}
 function renderStep(s) {
   const d = el("div", "step");
   if (s.title) d.appendChild(el("div", "stt", s.title));
@@ -312,16 +304,24 @@ $("bFuncs").onclick = () => { $("vars").classList.remove("open"); $("funcs").cla
 $("out").addEventListener("click", closePanels);
 
 function buildFuncs(filter = "") {
-  const box = $("flist"); box.innerHTML = ""; const f = filter.trim().toLowerCase(); let cat = null, holder = null;
+  const box = $("flist"); box.innerHTML = ""; const f = filter.trim().toLowerCase(); let cat = null, det = null;
   CAT.catalog.forEach(c => {
     const al = Object.keys(CAT.aliases).filter(k => CAT.aliases[k] === c.n);
     if (f && !(c.n + " " + c.d + " " + al.join(" ")).toLowerCase().includes(f)) return;
-    if (c.c !== cat) { cat = c.c; box.appendChild(el("div", "cat", cat)); }
+    if (c.c !== cat) {
+      cat = c.c; det = document.createElement("details"); det.className = "fcat";
+      if (f) det.open = true;                                  // al buscar, se despliegan las que coinciden
+      else if (openCats.has(cat)) det.open = true;
+      const sm = document.createElement("summary"); sm.textContent = cat; det.appendChild(sm);
+      const name = cat; det.addEventListener("toggle", () => { if (!f) { det.open ? openCats.add(name) : openCats.delete(name); } });
+      box.appendChild(det);
+    }
     const d = el("div", "fn", c.s); d.appendChild(el("small", null, c.d));
     d.onclick = () => { insertText(c.n + "("); closePanels(); };
-    box.appendChild(d);
+    det.appendChild(d);
   });
 }
+const openCats = new Set();
 $("fsearch").addEventListener("input", e => buildFuncs(e.target.value));
 
 function buildExamples() {
@@ -396,7 +396,7 @@ async function boot() {
   applyTheme(!!dark);
   $("oDec").checked = store.get("oDec", false); $("oReal").checked = store.get("oReal", true);
   $("oDigits").value = store.get("oDigits", 6); showTex = store.get("tex", false); $("oTex").checked = showTex;
-  addWelcome(); buildKeys(); updateVars([]);
+  buildKeys(); updateVars([]);
   try { CAT = await (await fetch("catalog.json")).json(); } catch (e) { setStatus("No se pudo cargar catalog.json"); }
   buildFuncs(); buildExamples();
   if ("serviceWorker" in navigator && !params.get("worker") && location.protocol.startsWith("http")) {

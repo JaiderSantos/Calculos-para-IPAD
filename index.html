@@ -60,6 +60,12 @@ math-field{font-size:24px;width:100%;border:0;background:transparent;color:var(-
 math-field::part(menu-toggle){display:none}
 #vprev{font:13px ui-monospace,Menlo,monospace;color:var(--muted);padding:4px 4px 0;min-height:18px;overflow-wrap:anywhere}
 #vprev.bad{color:#e03131}
+details.fcat{margin-bottom:4px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+details.fcat>summary{cursor:pointer;padding:9px 12px;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.fcat>summary::-webkit-details-marker{display:none}
+details.fcat>summary::after{content:"▸";color:var(--muted);transition:transform .15s}
+details.fcat[open]>summary::after{transform:rotate(90deg)}
+details.fcat>.fn{margin:0;border-radius:0;border-left:0;border-right:0;border-bottom:0}
 #go{min-width:96px;padding:10px 14px}
 .varitem{display:flex;align-items:center;gap:6px;padding:7px 8px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--card)}
 .varitem .nm{font-weight:700;cursor:pointer;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
