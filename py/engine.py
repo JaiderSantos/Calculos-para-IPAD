@@ -632,7 +632,7 @@ def build_namespace() -> dict:
     ns: dict = {"__builtins__": {}, "_L": _L}
     for n in ("Integer Float Rational Symbol Function Lambda Eq Abs Piecewise pi E I oo "
               "sqrt sin cos tan asin acos atan atan2 sinh cosh tanh log ln conjugate re im "
-              "sign floor ceiling factorial binomial gcd lcm zoo nan Max Min cbrt root").split():
+              "sign floor ceiling factorial binomial gcd lcm zoo nan Max Min cbrt root summation product").split():
         ns[n] = getattr(sp, n)
     ns["abs"] = sp.Abs
     ns["Matrix"] = _wrap(Matrix)

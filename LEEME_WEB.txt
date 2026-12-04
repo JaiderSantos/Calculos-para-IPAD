@@ -43,3 +43,7 @@ LIMITACIONES
    - Es más lenta que en el computador (SymPy dentro del navegador).
    - Para usarla hace falta internet la primera vez (descarga Pyodide desde cdn.jsdelivr.net).
    - Pyodide fija la versión de SymPy (en worker.js: PYODIDE_VERSION).
+
+EDITOR VISUAL (estilo Word)
+Botón «∑ Visual» en la cabecera. Escribe / para fracción, ^ exponente, sqrt, int, sum, lim, o usa la paleta. Abajo ves el comando equivalente.
+Archivos nuevos: latex2expr.js, visual.js, mathlive/ (MathLive, licencia MIT). CACHE del service worker = algebra-v4.

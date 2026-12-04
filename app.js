@@ -297,7 +297,13 @@ function recall(d) {
   cmd.value = hIdx === history.length ? draft : history[hIdx]; autosize();
 }
 $("bHist").onclick = () => { recall(-1); cmd.focus(); };
-$("go").onclick = () => { if (Engine.busy) { queue.length = 0; Engine.cancel(); setBusy(true, "Reiniciando motor…"); } else submit(); };
+$("go").onclick = () => {
+  if (Engine.busy) { queue.length = 0; Engine.cancel(); setBusy(true, "Reiniciando motor…"); return; }
+  if (VIS.active) { const v = VIS.value(); if (v) { submit(v); VIS.clear(); } }
+  else submit();
+};
+$("bVis").onclick = () => VIS.toggle();
+VIS.initial();
 
 /* ---------------------------------------------------------------- paneles */
 function closePanels() { $("vars").classList.remove("open"); $("funcs").classList.remove("open"); }

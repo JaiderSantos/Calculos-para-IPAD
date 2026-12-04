@@ -50,6 +50,16 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .b0{color:#c92a2a}.b1{color:#e67700}.b2{color:#2b8a3e}.b3{color:#1971c2}.b4{color:#7048e8}.b5{color:#c2255c}.bx{color:#e03131;text-decoration:underline wavy}
 body.dark .b0{color:#ff8787}body.dark .b1{color:#ffc078}body.dark .b2{color:#8ce99a}body.dark .b3{color:#74c0fc}body.dark .b4{color:#b197fc}body.dark .b5{color:#f783ac}body.dark .bx{color:#ff6b6b}
 .b0,.b1,.b2,.b3,.b4,.b5,.bx{font-weight:700}
+#vwrap{flex:1;min-width:0}
+#vtools{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.vt{flex:0 0 auto;min-width:38px;padding:6px 9px;font-size:15px}
+#bVis.on{background:var(--accent);color:#fff}
+#vfield{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:2px 6px}
+#vfield:focus-within{border-color:var(--accent)}
+math-field{font-size:24px;width:100%;border:0;background:transparent;color:var(--fg);outline:none;--hue:215}
+math-field::part(menu-toggle){display:none}
+#vprev{font:13px ui-monospace,Menlo,monospace;color:var(--muted);padding:4px 4px 0;min-height:18px;overflow-wrap:anywhere}
+#vprev.bad{color:#e03131}
 #go{min-width:96px;padding:10px 14px}
 .varitem{display:flex;align-items:center;gap:6px;padding:7px 8px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--card)}
 .varitem .nm{font-weight:700;cursor:pointer;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
@@ -117,6 +127,7 @@ code.tex{display:block;margin:2px 0 0 14px;color:var(--muted);font-size:12px;fon
   <input type="number" id="oDigits" min="2" max="50" value="6" title="Dígitos">
   <label><input type="checkbox" id="oTex"> Ver LaTeX</label>
   <label><input type="checkbox" id="oReal" checked> Símbolos reales</label>
+  <button id="bVis" title="Editor visual de ecuaciones (como Word)">∑ Visual</button>
   <button id="bTheme" title="Tema claro/oscuro">◐</button>
   <button id="bClear" title="Limpiar pantalla">Limpiar</button>
  </header>
@@ -134,6 +145,7 @@ code.tex{display:block;margin:2px 0 0 14px;color:var(--muted);font-size:12px;fon
    <div id="inputbar">
     <button id="bHist" title="Comando anterior">↑</button>
     <div id="cmdwrap"><div id="cmdhl" aria-hidden="true"></div><textarea id="cmd" rows="1" placeholder="Ej.:  A = [[a,b],[c,d]]   ·   det(A)" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></textarea></div>
+    <div id="vwrap" style="display:none"><div id="vtools"></div><div id="vfield"></div><div id="vprev"></div></div>
     <button id="go" class="primary">Calcular</button>
    </div>
   </section>
@@ -163,6 +175,8 @@ code.tex{display:block;margin:2px 0 0 14px;color:var(--muted);font-size:12px;fon
 
 <script src="katex/katex.min.js"></script>
 <script src="plotly.min.js"></script>
+<script src="latex2expr.js"></script>
+<script src="visual.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
