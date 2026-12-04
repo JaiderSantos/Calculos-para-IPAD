@@ -45,6 +45,11 @@ const VIS = (function () {
       b.onclick = () => { mf.focus(); mf.executeCommand(["insert", tex, {selectionMode: "placeholder", format: "latex"}]); conv(); };
       bar.appendChild(b);
     });
+    window.mathVirtualKeyboard.addEventListener("geometrychange", () => {
+      const k = window.mathVirtualKeyboard;
+      document.documentElement.style.setProperty("--kb", k.visible ? Math.ceil(k.boundingRect.height) + "px" : "0px");
+      setTimeout(() => { $("vwrap").scrollIntoView({block: "nearest"}); mf.scrollIntoView && 0; }, 50);
+    });
     const kb = document.createElement("button"); kb.type = "button"; kb.textContent = "⌨"; kb.title = "Teclado virtual"; kb.className = "vt";
     kb.onmousedown = e => e.preventDefault();
     kb.onclick = () => { mf.focus(); const k = window.mathVirtualKeyboard; k.visible ? k.hide() : k.show(); };
@@ -62,6 +67,7 @@ const VIS = (function () {
       if (c) { $("cmd").value = c; autosize(); }
       $("cmdwrap").style.display = ""; $("bHist").style.display = ""; $("vwrap").style.display = "none";
       if (window.mathVirtualKeyboard) window.mathVirtualKeyboard.hide();
+      document.documentElement.style.setProperty("--kb", "0px");
       active = false; $("bVis").classList.remove("on"); $("cmd").focus();
     }
     try { localStorage.setItem("vis", on ? "1" : "0"); } catch (e) {}

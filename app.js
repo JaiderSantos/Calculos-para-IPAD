@@ -407,3 +407,15 @@ async function boot() {
 }
 window.addEventListener("load", boot);
 window.__app = {submit, Engine, addEntry, openMatrix, toggleSteps};
+
+/* Teclado nativo de iOS: mantener visible la barra de entrada */
+if (window.visualViewport) {
+  const fit = () => {
+    const vv = window.visualViewport;
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    if (!(window.mathVirtualKeyboard && window.mathVirtualKeyboard.visible)) document.documentElement.style.setProperty("--kb", kb > 80 ? kb + "px" : "0px");
+    if (kb > 80) window.scrollTo(0, 0);
+  };
+  window.visualViewport.addEventListener("resize", fit);
+  window.visualViewport.addEventListener("scroll", fit);
+}
