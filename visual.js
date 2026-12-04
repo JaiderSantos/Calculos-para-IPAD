@@ -45,9 +45,15 @@ const VIS = (function () {
       b.onclick = () => { mf.focus(); mf.executeCommand(["insert", tex, {selectionMode: "placeholder", format: "latex"}]); conv(); };
       bar.appendChild(b);
     });
+    const kc = document.createElement("button"); kc.type = "button"; kc.textContent = "✕ Cerrar teclado"; kc.className = "vt"; kc.style.display = "none";
+    kc.style.cssText += ";background:#e03131;color:#fff;border-color:#e03131";
+    kc.onmousedown = e => e.preventDefault();
+    kc.onclick = () => window.mathVirtualKeyboard.hide();
+    bar.insertBefore(kc, bar.firstChild);
     window.mathVirtualKeyboard.addEventListener("geometrychange", () => {
       const k = window.mathVirtualKeyboard;
       document.documentElement.style.setProperty("--kb", k.visible ? Math.ceil(k.boundingRect.height) + "px" : "0px");
+      if (kc) kc.style.display = k.visible ? "" : "none";
       setTimeout(() => { $("vwrap").scrollIntoView({block: "nearest"}); mf.scrollIntoView && 0; }, 50);
     });
     const kb = document.createElement("button"); kb.type = "button"; kb.textContent = "⌨"; kb.title = "Teclado virtual"; kb.className = "vt";
