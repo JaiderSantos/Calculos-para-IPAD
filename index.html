@@ -40,8 +40,16 @@ main{flex:1;display:flex;min-height:0;position:relative}
 #keys button,#sugg button{flex:none;padding:6px 11px;font-size:16px;border-radius:9px}
 #sugg button{background:var(--accent);color:#fff;border-color:var(--accent)}
 #inputbar{display:flex;gap:8px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);align-items:flex-end}
-#cmd{flex:1;font:17px ui-monospace,Menlo,Consolas,monospace;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);resize:none;max-height:140px;outline:none;overflow:hidden}
-#cmd:focus{border-color:var(--accent)}
+#cmdwrap{flex:1;position:relative;display:flex;border:1px solid var(--line);border-radius:12px;background:var(--card);min-width:0}
+#cmdwrap:focus-within{border-color:var(--accent)}
+#cmdhl,#cmd{font:17px ui-monospace,Menlo,Consolas,monospace;padding:9px 11px;margin:0;border:0;line-height:1.35;letter-spacing:0;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;tab-size:4}
+#cmdhl{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:var(--fg)}
+#cmd{flex:1;width:100%;position:relative;background:transparent;color:transparent;caret-color:var(--fg);resize:none;max-height:140px;outline:none;overflow:hidden;-webkit-text-fill-color:transparent}
+#cmd::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted)}
+#cmd::selection{background:rgba(80,130,255,.35)}
+.b0{color:#c92a2a}.b1{color:#e67700}.b2{color:#2b8a3e}.b3{color:#1971c2}.b4{color:#7048e8}.b5{color:#c2255c}.bx{color:#e03131;text-decoration:underline wavy}
+body.dark .b0{color:#ff8787}body.dark .b1{color:#ffc078}body.dark .b2{color:#8ce99a}body.dark .b3{color:#74c0fc}body.dark .b4{color:#b197fc}body.dark .b5{color:#f783ac}body.dark .bx{color:#ff6b6b}
+.b0,.b1,.b2,.b3,.b4,.b5,.bx{font-weight:700}
 #go{min-width:96px;padding:10px 14px}
 .varitem{display:flex;align-items:center;gap:6px;padding:7px 8px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--card)}
 .varitem .nm{font-weight:700;cursor:pointer;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
@@ -125,7 +133,7 @@ code.tex{display:block;margin:2px 0 0 14px;color:var(--muted);font-size:12px;fon
    <div id="keys"></div>
    <div id="inputbar">
     <button id="bHist" title="Comando anterior">↑</button>
-    <textarea id="cmd" rows="1" placeholder="Ej.:  A = [[a,b],[c,d]]   ·   det(A)" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></textarea>
+    <div id="cmdwrap"><div id="cmdhl" aria-hidden="true"></div><textarea id="cmd" rows="1" placeholder="Ej.:  A = [[a,b],[c,d]]   ·   det(A)" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></textarea></div>
     <button id="go" class="primary">Calcular</button>
    </div>
   </section>

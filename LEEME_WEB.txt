@@ -31,6 +31,10 @@ web (gratis). Luego se abre en Safari y se añade a la pantalla de inicio.
    Cambia el número de CACHE en sw.js (por ejemplo algebra-v2) para que el iPad descargue la
    versión nueva. La sintaxis de comandos es la misma que en la versión de escritorio.
 
+NOTACIÓN DE PUNTO: x. = ẋ (derivada en t), x.. = ẍ.  Ej.: dsolve(Eq(m*x.. + k*x, 0), x)
+ENTRADA: se cierran solos ( [ { " ' ; los paréntesis salen de colores por nivel.
+PASOS: «Ver pasos» ahora también en derivadas, integrales, límites, gradiente/jacobiana, expm, EDO, etc.
+
 GRÁFICAS
    plot, plot_param, plot3d, contour, implicit, field, stream, plot_vectors, linear_map
    (menú Ejemplos → Gráfica…). Se pueden mover/girar con el dedo; las 3D usan WebGL.

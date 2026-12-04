@@ -88,7 +88,7 @@ function restylePlots() {
 
 function addEntry(o) {
   const box = el("div", "entry"), pend = [];
-  if (o.stmt) { const i = el("div", "inp"); i.appendChild(el("b", null, "In[" + o.n + "]")); i.appendChild(document.createTextNode(o.stmt)); box.appendChild(i); }
+  if (o.stmt) { const i = el("div", "inp"); i.appendChild(el("b", null, "In[" + o.n + "]")); const sp_ = el("span", "code"); rainbow(o.stmt, sp_); i.appendChild(sp_); box.appendChild(i); }
   if (!o.ok) box.appendChild(el("div", "err", "✖ " + o.error));
   else (o.blocks || []).forEach(b => {
     const wrap = el("div", "blk");
@@ -204,7 +204,26 @@ function updateVars(info) {
 
 /* ---------------------------------------------------------------- entrada */
 const cmd = $("cmd");
-function autosize() { cmd.style.height = "auto"; cmd.style.height = Math.min(cmd.scrollHeight, 140) + "px"; cmd.style.overflowY = cmd.scrollHeight > 140 ? "auto" : "hidden"; }
+/* paréntesis de colores por nivel (sirve también para el eco «In[n]») */
+function rainbow(txt, node) {
+  const out = [], st = []; let q = null;
+  const esc = c => c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === "&" ? "&amp;" : c;
+  for (const c of txt) {
+    if (q) { if (c === q) q = null; out.push(esc(c)); continue; }
+    if (c === '"' || c === "'") { q = c; out.push(esc(c)); continue; }
+    if ("([{".includes(c)) { st.push({c, i: out.length}); out.push({b: c, d: st.length - 1}); }
+    else if (")]}".includes(c)) {
+      if (st.length && "([{".indexOf(st[st.length - 1].c) === ")]}".indexOf(c)) { st.pop(); out.push({b: c, d: st.length}); }
+      else out.push({b: c, d: -1});
+    } else out.push(esc(c));
+  }
+  const open = new Set(st.map(o => o.i));
+  node.innerHTML = out.map((x, k) => typeof x === "string" ? x
+    : `<span class="${(x.d < 0 || open.has(k)) ? "bx" : "b" + (x.d % 6)}">${esc(x.b)}</span>`).join("");
+}
+const cmdHL = $("cmdhl");
+function paintHL() { rainbow(cmd.value + "\n", cmdHL); cmdHL.scrollTop = cmd.scrollTop; }
+function autosize() { cmd.style.height = "auto"; cmd.style.height = Math.min(cmd.scrollHeight, 140) + "px"; cmd.style.overflowY = cmd.scrollHeight > 140 ? "auto" : "hidden"; paintHL(); }
 function insertText(t, close) {
   const s = cmd.selectionStart, e = cmd.selectionEnd, v = cmd.value;
   const mid = close ? v.slice(s, e) : "";
@@ -242,6 +261,30 @@ function showSugg() {
 }
 cmd.addEventListener("input", () => { autosize(); showSugg(); });
 cmd.addEventListener("keyup", showSugg);
+cmd.addEventListener("scroll", paintHL);
+/* cierre automático de ( [ { " ' (con beforeinput: funciona también con el teclado táctil) */
+const PAIRS = {"(": ")", "[": "]", "{": "}", '"': '"', "'": "'"};
+function fireInput() { cmd.dispatchEvent(new Event("input")); }
+cmd.addEventListener("beforeinput", e => {
+  const s = cmd.selectionStart, en = cmd.selectionEnd, v = cmd.value;
+  if (e.inputType === "insertText" && e.data && e.data.length === 1) {
+    const ch = e.data, nxt = v[en] || "", prv = v[s - 1] || "";
+    if (ch in PAIRS) {
+      const close = PAIRS[ch];
+      if (s !== en) { e.preventDefault(); cmd.setRangeText(ch + v.slice(s, en) + close, s, en, "preserve"); cmd.setSelectionRange(s + 1, en + 1); fireInput(); return; }
+      if (ch === close) {
+        if (nxt === ch) { e.preventDefault(); cmd.setSelectionRange(s + 1, s + 1); return; }
+        if (/[\p{L}\p{N}_]/u.test(prv)) return;
+      }
+      if (!nxt || /\s/.test(nxt) || ")]},;".includes(nxt)) {
+        e.preventDefault(); cmd.setRangeText(ch + close, s, en, "end"); cmd.setSelectionRange(s + 1, s + 1); fireInput();
+      }
+    } else if (")]}".includes(ch) && nxt === ch) { e.preventDefault(); cmd.setSelectionRange(s + 1, s + 1); }
+  } else if (e.inputType === "deleteContentBackward" && s === en && s > 0) {
+    const prv = v[s - 1], nxt = v[s];
+    if (prv in PAIRS && nxt === PAIRS[prv]) { e.preventDefault(); cmd.setRangeText("", s - 1, s + 1, "end"); fireInput(); }
+  }
+});
 cmd.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("go").click(); }
   else if (e.key === "ArrowUp" && !cmd.value.includes("\n")) { e.preventDefault(); recall(-1); }

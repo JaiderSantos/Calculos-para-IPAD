@@ -358,6 +358,560 @@ def st_dsolve(eq, func=None, **kw):
         return []
 
 
+
+# =============================================================================
+# CÁLCULO
+# =============================================================================
+def _vl(a):
+    if isinstance(a, MatrixBase):
+        return list(a)
+    if isinstance(a, (list, tuple)):
+        return list(a)
+    return [a]
+
+
+def _dfrac(x):
+    return rf"\dfrac{{d}}{{d{L(x)}}}"
+
+
+def _br(t):
+    return rf"\left[{L(t)}\right]"
+
+
+def _simple(e, x):
+    if not e.has(x) or e == x:
+        return True
+    if e.is_Pow and e.base == x and not e.exp.has(x):
+        return True
+    if e.is_Mul:
+        c, r = e.as_independent(x)
+        return c != 1 and _simple(r, x)
+    return False
+
+
+def _d_expl(e, x, out, depth=0):
+    """Explica la derivada de e respecto a x añadiendo pasos a `out`; devuelve la derivada."""
+    d = sp.diff(e, x)
+    if depth > 3 or len(out) > 40 or _simple(e, x):
+        return d
+    lhs = rf"{_dfrac(x)}{_br(e)}"
+    if e.is_Add:
+        out.append(S("Regla de la suma: se deriva término a término",
+                     lhs + "=" + "+".join(rf"{_dfrac(x)}{_br(t)}" for t in e.args)))
+        for t in e.args:
+            _d_expl(t, x, out, depth + 1)
+        out.append(S("Sumamos los resultados", lhs + "=" + L(d)))
+        return d
+    if e.is_Mul:
+        c, r = e.as_independent(x)
+        if c != 1:
+            out.append(S("La constante sale de la derivada", rf"{lhs}={L(c)}\,{_dfrac(x)}{_br(r)}"))
+            _d_expl(r, x, out, depth + 1)
+            out.append(S("Resultado", lhs + "=" + L(d)))
+            return d
+        n, dn = sp.fraction(e)
+        if dn != 1 and dn.has(x):
+            u, v = n, dn
+            out.append(S("Regla del cociente",
+                         rf"\left(\dfrac{{u}}{{v}}\right)'=\dfrac{{u'v-uv'}}{{v^2}},\quad u={L(u)},\ v={L(v)}"))
+            out.append(S("Derivadas de u y v", rf"u'={L(sp.diff(u, x))},\qquad v'={L(sp.diff(v, x))}"))
+            _d_expl(u, x, out, depth + 1)
+            _d_expl(v, x, out, depth + 1)
+            out.append(S("Sustituimos", lhs + "=" + L(d)))
+            return d
+        u = e.args[0]
+        v = sp.Mul(*e.args[1:])
+        out.append(S("Regla del producto",
+                     rf"(uv)'=u'v+uv',\quad u={L(u)},\ v={L(v)}"))
+        out.append(S("Derivadas de u y v", rf"u'={L(sp.diff(u, x))},\qquad v'={L(sp.diff(v, x))}"))
+        _d_expl(u, x, out, depth + 1)
+        _d_expl(v, x, out, depth + 1)
+        out.append(S("Sustituimos", lhs + "=" + L(d)))
+        return d
+    if e.is_Pow or isinstance(e, sp.exp):
+        b, p = e.as_base_exp()
+        if not p.has(x):
+            out.append(S("Regla de la potencia con regla de la cadena",
+                         rf"(u^n)'=n\,u^{{n-1}}\,u',\quad u={L(b)},\ n={L(p)},\ u'={L(sp.diff(b, x))}"))
+            _d_expl(b, x, out, depth + 1)
+        elif not b.has(x):
+            out.append(S("Exponencial con regla de la cadena",
+                         rf"(a^v)'=a^v\ln a\cdot v',\quad a={L(b)},\ v={L(p)},\ v'={L(sp.diff(p, x))}"))
+            _d_expl(p, x, out, depth + 1)
+        else:
+            out.append(S("Derivación logarítmica",
+                         rf"(u^v)'=u^v\left(v'\ln u+\dfrac{{v\,u'}}{{u}}\right),\quad u={L(b)},\ v={L(p)}"))
+            _d_expl(b, x, out, depth + 1)
+            _d_expl(p, x, out, depth + 1)
+        out.append(S("Resultado", lhs + "=" + L(d)))
+        return d
+    if isinstance(e, sp.Function) and len(e.args) == 1:
+        g = e.args[0]
+        u = sp.Dummy("u")
+        fp = sp.diff(e.func(u), u).subs(u, g)
+        if g == x:
+            out.append(S("Derivada tabulada", lhs + "=" + L(d)))
+        else:
+            out.append(S("Regla de la cadena",
+                         rf"[f(g)]'=f'(g)\,g',\quad g={L(g)},\ f'(g)={L(fp)},\ g'={L(sp.diff(g, x))}"))
+            _d_expl(g, x, out, depth + 1)
+            out.append(S("Resultado", lhs + "=" + L(d)))
+        return d
+    return d
+
+
+def st_diff(f, *rest):
+    if isinstance(f, MatrixBase):
+        return [S(text="La derivada se aplica a cada entrada de la matriz.")]
+    seq = []
+    for r in rest:
+        if isinstance(r, (int, sp.Integer)) and seq:
+            seq += [seq[-1]] * (int(r) - 1)
+        elif isinstance(r, MatrixBase):
+            seq += list(r)
+        else:
+            seq.append(r)
+    if not seq:
+        fs = sorted(f.free_symbols, key=str)
+        seq = fs[:1]
+    out = []
+    cur = f
+    for i, v in enumerate(seq[:4], 1):
+        if len(seq) > 1:
+            out.append(S(f"Derivada nº {i}: respecto a {sp.sstr(v)}", rf"{_dfrac(v)}{_br(cur)}"))
+        _d_expl(cur, v, out)
+        cur = sp.diff(cur, v)
+    out.append(S("Resultado", rf"{L(cur)}"))
+    simp = sp.simplify(cur)
+    if simp != cur:
+        out.append(S("Simplificado", rf"{L(simp)}"))
+    return out
+
+
+_RN = {
+    "ConstantRule": "Integral de una constante", "ConstantTimesRule": "La constante sale de la integral",
+    "PowerRule": "Regla de la potencia: ∫xⁿ dx = xⁿ⁺¹/(n+1)", "AddRule": "Linealidad: se integra término a término",
+    "URule": "Cambio de variable (sustitución)", "PartsRule": "Integración por partes",
+    "CyclicPartsRule": "Integración por partes cíclica (se repite el integrando)",
+    "ExpRule": "Integral de una exponencial", "ReciprocalRule": "∫1/x dx = ln|x|",
+    "ArctanRule": "Integral tipo arcotangente", "ArcsinRule": "Integral tipo arcoseno",
+    "RewriteRule": "Reescribimos el integrando", "AlternativeRule": "Se puede resolver por varios métodos; seguimos uno",
+    "TrigSubstitutionRule": "Sustitución trigonométrica", "NestedPowRule": "Potencia anidada",
+    "DontKnowRule": "Sin método elemental disponible", "SinRule": "∫sen = −cos", "CosRule": "∫cos = sen",
+    "TrigRule": "Integral trigonométrica elemental", "CompleteSquareRule": "Se completa el cuadrado",
+    "SqrtQuadraticRule": "Raíz de un cuadrático", "PiecewiseRule": "Función por tramos",
+}
+
+
+def _int_walk(r, out, depth=0):
+    if depth > 5 or len(out) > 36:
+        return
+    name = type(r).__name__
+    x = getattr(r, "variable", None)
+    f = getattr(r, "integrand", None)
+    title = _RN.get(name, name.replace("Rule", ""))
+    head = rf"\int {L(f)}\,d{L(x)}" if f is not None else ""
+    extra = ""
+    if name == "URule":
+        uf = r.u_func
+        extra = rf",\quad u={L(uf)},\ du={L(sp.diff(uf, x))}\,d{L(x)}"
+        sub = getattr(r, "substep", None)
+        if sub is not None:
+            extra += rf"\ \Rightarrow\ \int {L(sub.integrand)}\,d{L(r.u_var)}"
+    elif name == "PartsRule":
+        try:
+            v = sp.integrate(r.dv, x)
+        except Exception:
+            v = r.dv
+        extra = (rf",\quad u={L(r.u)},\ dv={L(r.dv)}\,d{L(x)},\ du={L(sp.diff(r.u, x))}\,d{L(x)},\ v={L(v)}"
+                 rf"\ \Rightarrow\ \int u\,dv=uv-\int v\,du")
+    elif name == "ConstantTimesRule":
+        extra = rf"={L(r.constant)}\int {L(r.other)}\,d{L(x)}"
+    elif name == "AddRule":
+        extra = "=" + "+".join(rf"\int {L(s_.integrand)}\,d{L(x)}" for s_ in r.substeps)
+    elif name == "RewriteRule":
+        extra = rf"=\int {L(r.rewritten)}\,d{L(x)}"
+    elif name in ("DontKnowRule",):
+        extra = ""
+    else:
+        try:
+            extra = "=" + L(sp.integrate(f, x))
+        except Exception:
+            extra = ""
+    out.append(S(title, head + extra))
+    kids = []
+    for a in ("substep", "second_step"):
+        if getattr(r, a, None) is not None:
+            kids.append(getattr(r, a))
+    if hasattr(r, "substeps"):
+        kids += list(r.substeps)
+    if hasattr(r, "parts_rules"):
+        kids += list(r.parts_rules)
+    if name == "AlternativeRule" and r.alternatives:
+        kids = [r.alternatives[0]]
+    if name == "PartsRule" and getattr(r, "v_step", None) is not None:
+        kids = [r.v_step] + kids
+    for k in kids:
+        if hasattr(k, "integrand") and name not in ("ConstantRule",):
+            if not (name == "AddRule" and type(k).__name__ in ("ConstantRule",) and False):
+                _int_walk(k, out, depth + 1)
+
+
+def st_integrate(f, *rest):
+    if isinstance(f, MatrixBase):
+        return [S(text="La integral se aplica a cada entrada de la matriz.")]
+    out = []
+    if rest and isinstance(rest[0], MatrixBase):
+        lst = list(rest[0])
+    elif rest and isinstance(rest[0], (list, tuple)):
+        lst = list(rest[0])
+    else:
+        lst = None
+    x = (lst[0] if lst else rest[0]) if rest else (sorted(f.free_symbols, key=str) or [sp.Symbol("x")])[0]
+    from sympy.integrals import manualintegrate as mi
+    out.append(S("Integral a resolver", rf"\int {L(f)}\,d{L(x)}" if not lst or len(lst) < 3
+                 else rf"\int_{{{L(lst[1])}}}^{{{L(lst[2])}}} {L(f)}\,d{L(x)}"))
+    try:
+        rule = mi.integral_steps(f, x)
+        if type(rule).__name__ == "DontKnowRule":
+            raise ValueError("no elemental")
+        _int_walk(rule, out)
+    except Exception:
+        out.append(S(text="No hay un procedimiento elemental paso a paso para esta integral; "
+                          "SymPy usa un algoritmo general (Risch / tablas). Se muestra el resultado."))
+    F = sp.integrate(f, x)
+    out.append(S("Primitiva", rf"F({L(x)})={L(F)}+C"))
+    try:
+        chk = sp.simplify(sp.diff(F, x) - f) == 0
+        out.append(S("Comprobación: derivar F devuelve el integrando" if chk else "Comprobación", rf"F'({L(x)})={L(sp.simplify(sp.diff(F, x)))}"))
+    except Exception:
+        pass
+    if lst and len(lst) == 3:
+        a, b = lst[1], lst[2]
+        Fb = sp.limit(F, x, b) if b in (sp.oo, -sp.oo) else F.subs(x, b)
+        Fa = sp.limit(F, x, a) if a in (sp.oo, -sp.oo) else F.subs(x, a)
+        out.append(S("Teorema fundamental del cálculo (regla de Barrow)",
+                     rf"\int_{{{L(a)}}}^{{{L(b)}}}f\,d{L(x)}=F({L(b)})-F({L(a)})={L(Fb)}-\left({L(Fa)}\right)={L(sp.simplify(Fb - Fa))}"))
+    return out
+
+
+def st_limit(f, x, a, d="+-"):
+    out = []
+    dirs = f" {'' if d == '+-' else ('^{+}' if d == '+' else '^{-}')}"
+    out.append(S("Límite a calcular", rf"\lim_{{{L(x)}\to {L(a)}{'' if d == '+-' else ('^{+}' if d == '+' else '^{-}')}}} {L(f)}"))
+    try:
+        v = f.subs(x, a)
+    except Exception:
+        v = sp.nan
+    if v.is_finite and not v.has(sp.nan, sp.zoo):
+        out.append(S("Sustitución directa (la función es continua en el punto)", rf"f({L(a)})={L(sp.simplify(v))}"))
+    else:
+        n, dn = sp.fraction(sp.together(f))
+        try:
+            n0, d0 = n.subs(x, a), dn.subs(x, a)
+        except Exception:
+            n0 = d0 = sp.nan
+        zz = (n0 == 0 and d0 == 0)
+        ii = (n0 in (sp.oo, -sp.oo, sp.zoo) and d0 in (sp.oo, -sp.oo, sp.zoo))
+        if dn != 1 and (zz or ii):
+            out.append(S("Sustitución directa: forma indeterminada", rf"\dfrac{{{L(n0)}}}{{{L(d0)}}}\quad(" + ("0/0" if zz else r"\infty/\infty") + ")"))
+            for k in range(1, 5):
+                n, dn = sp.diff(n, x), sp.diff(dn, x)
+                q = sp.simplify(n / dn)
+                out.append(S(f"Regla de L'Hôpital (aplicación {k}): se derivan numerador y denominador",
+                             rf"\lim \dfrac{{{L(n)}}}{{{L(dn)}}}=\lim {L(q)}"))
+                try:
+                    n0, d0 = n.subs(x, a), dn.subs(x, a)
+                    if not (n0 == 0 and d0 == 0) and not (n0 in (sp.oo, -sp.oo) and d0 in (sp.oo, -sp.oo)):
+                        out.append(S("Ya no es indeterminado: sustituimos", rf"\dfrac{{{L(n0)}}}{{{L(d0)}}}={L(sp.simplify(n0 / d0))}"))
+                        break
+                except Exception:
+                    break
+        elif v.has(sp.zoo) or v in (sp.oo, -sp.oo):
+            out.append(S("Sustitución directa: el valor crece sin cota", rf"f({L(a)})\to {L(v)}"))
+        else:
+            out.append(S("Sustitución directa: forma indeterminada u otro caso; usamos desarrollo en serie / simplificación"))
+            try:
+                s1 = sp.series(f, x, a, 4).removeO() if a not in (sp.oo, -sp.oo) else sp.simplify(f)
+                out.append(S("Desarrollo / simplificación", L(s1)))
+            except Exception:
+                out.append(S("Simplificamos", L(sp.simplify(f))))
+    res = sp.limit(f, x, a, d) if d != "+-" else sp.limit(f, x, a)
+    out.append(S("Resultado", rf"\lim = {L(res)}"))
+    return out
+
+
+def st_partials(kind, F, vs):
+    vs = _vl(vs)
+    out = []
+    if kind == "gradient":
+        out.append(S("Gradiente: vector de derivadas parciales", rf"\nabla f=\left(" + ",".join(rf"\dfrac{{\partial f}}{{\partial {L(v)}}}" for v in vs) + r"\right)"))
+        for v in vs:
+            out.append(S(f"∂f/∂{sp.sstr(v)}  (las demás variables son constantes)", rf"\dfrac{{\partial}}{{\partial {L(v)}}}{_br(F)}={L(sp.diff(F, v))}"))
+    elif kind == "hessian":
+        out.append(S("Hessiana: matriz de derivadas segundas", r"H_{ij}=\dfrac{\partial^2 f}{\partial x_i\,\partial x_j}"))
+        for i, vi in enumerate(vs):
+            for j, vj in enumerate(vs):
+                if j >= i:
+                    out.append(S(f"∂²f/∂{sp.sstr(vi)}∂{sp.sstr(vj)}", rf"{L(sp.diff(F, vi, vj))}"))
+        out.append(S("Matriz hessiana (simétrica si f es de clase C²)", L(sp.hessian(F, vs))))
+    elif kind == "jacobian":
+        Fl = list(F) if isinstance(F, MatrixBase) else [F]
+        out.append(S("Jacobiana: J_ij = ∂F_i/∂x_j", r"J=\left(\dfrac{\partial F_i}{\partial x_j}\right)"))
+        for i, Fi in enumerate(Fl, 1):
+            out.append(S(f"Fila {i}", ",\\ ".join(rf"\dfrac{{\partial F_{{{i}}}}}{{\partial {L(v)}}}={L(sp.diff(Fi, v))}" for v in vs)))
+        out.append(S("Matriz jacobiana", L(Matrix(Fl).jacobian(vs))))
+    elif kind == "divergence":
+        Fl = list(F)
+        out.append(S("Divergencia: suma de ∂F_i/∂x_i", r"\nabla\cdot F=\sum_i\dfrac{\partial F_i}{\partial x_i}"))
+        for Fi, v in zip(Fl, vs):
+            out.append(S(f"∂F/∂{sp.sstr(v)}", rf"\dfrac{{\partial}}{{\partial {L(v)}}}{_br(Fi)}={L(sp.diff(Fi, v))}"))
+        out.append(S("Suma", rf"\nabla\cdot F={L(sum(sp.diff(Fi, v) for Fi, v in zip(Fl, vs)))}"))
+    elif kind == "curl":
+        P, Q, R = list(F)
+        x, y, z = vs
+        out.append(S("Rotacional en 3D", r"\nabla\times F=\left(\partial_y R-\partial_z Q,\ \partial_z P-\partial_x R,\ \partial_x Q-\partial_y P\right)"))
+        out.append(S("Componentes",
+                     rf"\partial_yR-\partial_zQ={L(sp.diff(R, y))}-({L(sp.diff(Q, z))}),\quad "
+                     rf"\partial_zP-\partial_xR={L(sp.diff(P, z))}-({L(sp.diff(R, x))}),\quad "
+                     rf"\partial_xQ-\partial_yP={L(sp.diff(Q, x))}-({L(sp.diff(P, y))})"))
+        out.append(S("Resultado", L(Matrix([sp.diff(R, y) - sp.diff(Q, z), sp.diff(P, z) - sp.diff(R, x), sp.diff(Q, x) - sp.diff(P, y)]))))
+    return out
+
+
+# =============================================================================
+# EXPONENCIAL MATRICIAL, EDO LINEALES
+# =============================================================================
+def st_expm(A, t=None):
+    out = [S("Idea: e^A = P·e^J·P⁻¹ donde A = P·J·P⁻¹ (J diagonal o de Jordan)")]
+    if t is not None:
+        out.append(S("Trabajamos con At", rf"At={L(A * t)}"))
+    out += st_eig(A, vectors=True)
+    P, J = A.jordan_form()
+    P, J = _nice(P), _nice(J)
+    out.append(S("Forma de Jordan", rf"P={L(P)},\qquad J={L(J)}"))
+    tt = t if t is not None else 1
+    if J.is_diagonal():
+        EJ = sp.diag(*[sp.exp(J[i, i] * tt) for i in range(J.rows)])
+        out.append(S("Para J diagonal: e^{Jt} tiene e^{λt} en la diagonal" if t is not None else "Para J diagonal: e^J tiene e^λ en la diagonal", L(EJ)))
+    else:
+        out.append(S(text="Cada bloque de Jordan λI+N se exponencia como e^{λt}(I + Nt + N²t²/2! + …) (N es nilpotente)."))
+        out.append(S("Exponencial de J", L(_nice((J * tt).exp()))))
+    out.append(S("Resultado: e^{At} = P·e^{Jt}·P⁻¹" if t is not None else "Resultado: e^A = P·e^J·P⁻¹", L(_nice((A * tt).exp()))))
+    return out
+
+
+def st_ode_system(A, x0=None):
+    t = mk_symbol("t")
+    out = [S("Sistema lineal X' = A·X", rf"X'={L(A)}X"), S("Solución general X(t) = e^{At}·C")]
+    out += st_expm(A, t)
+    if x0 is not None:
+        out.append(S("Condición inicial: X(0) = X₀ fija las constantes C = X₀", rf"X(t)=e^{{At}}\,{L(_coerce(x0))}"))
+    return out
+
+
+# =============================================================================
+# SIMBÓLICO
+# =============================================================================
+def st_expand(e):
+    if isinstance(e, MatrixBase):
+        return [S(text="Se aplica a cada entrada.")]
+    out = [S("Expresión original", L(e))]
+    st1 = sp.expand(e, power_base=False, power_exp=False, log=False, multinomial=False)
+    if st1 != e:
+        out.append(S("Propiedad distributiva (se multiplican los paréntesis)", L(st1)))
+    full = sp.expand(e)
+    if full != st1:
+        out.append(S("Se desarrollan potencias de sumas (binomio / multinomio) y se agrupan términos", L(full)))
+    out.append(S("Resultado", L(full)))
+    return out
+
+
+def st_factor(e):
+    if isinstance(e, MatrixBase):
+        return [S(text="Se aplica a cada entrada.")]
+    out = [S("Expresión original", L(e))]
+    ft = sp.factor_terms(e)
+    if ft != e:
+        out.append(S("Factor común", L(ft)))
+    try:
+        c, fl = sp.factor_list(e)
+        out.append(S("Factorización en irreducibles",
+                     r"\cdot".join(([L(c)] if c != 1 else []) + [rf"\left({L(b)}\right)" + (f"^{{{m}}}" if m > 1 else "") for b, m in fl])))
+    except Exception:
+        pass
+    fs = sorted(e.free_symbols, key=str)
+    if len(fs) == 1 and e.is_polynomial(fs[0]):
+        rts = sp.roots(sp.Poly(e, fs[0]))
+        if rts:
+            out.append(S("Raíces (cada raíz r da un factor (x − r))", ",\\ ".join(rf"{L(fs[0])}={L(r)}\ (\times{m})" for r, m in rts.items())))
+    out.append(S("Resultado", L(sp.factor(e))))
+    return out
+
+
+def st_simplify(e):
+    if isinstance(e, MatrixBase):
+        return [S(text="Se aplica a cada entrada.")]
+    out = [S("Expresión original", L(e))]
+    seen = e
+    for nm, fn in (("Se reúne en una sola fracción y se cancelan factores comunes", lambda z: sp.cancel(sp.together(z))),
+                   ("Se simplifican potencias y radicales", lambda z: sp.powsimp(sp.radsimp(z))),
+                   ("Identidades trigonométricas", sp.trigsimp),
+                   ("Propiedades de logaritmos / exponenciales", lambda z: sp.expand_log(z, force=True) if z.has(sp.log) else z),
+                   ("Se factoriza", sp.factor)):
+        try:
+            nz = fn(seen)
+        except Exception:
+            continue
+        if nz != seen and sp.count_ops(nz) <= sp.count_ops(seen) + 2:
+            out.append(S(nm, L(nz)))
+            seen = nz
+    res = sp.simplify(e)
+    out.append(S("Resultado", L(res)))
+    return out
+
+
+# =============================================================================
+# MATRICES: operaciones restantes
+# =============================================================================
+def st_transpose(A):
+    return [S("Las filas pasan a ser columnas: (Aᵀ)ᵢⱼ = Aⱼᵢ", rf"A={L(A)}\ \Rightarrow\ A^T={L(A.T)}")]
+
+
+def st_cofactors(A, which="matrix", i=None, j=None):
+    n = A.rows
+    out = [S("Cofactor: C_ij = (−1)^{i+j}·det(M_ij), M_ij = A sin la fila i ni la columna j")]
+    if which in ("cofactor", "minor") and i is not None:
+        M = A.minor_submatrix(i - 1, j - 1)
+        out.append(S(f"Se elimina la fila {i} y la columna {j}", L(M)))
+        out.append(S("Menor M_ij", rf"M_{{{i}{j}}}=\det{L(M)}={L(_nice(M.det()))}" if M.rows > 0 else ""))
+        if which == "cofactor":
+            out.append(S("Signo", rf"C_{{{i}{j}}}=(-1)^{{{i}+{j}}}M_{{{i}{j}}}={L(A.cofactor(i - 1, j - 1))}"))
+        return out
+    if n <= 4:
+        for a in range(n):
+            for b in range(n):
+                M = A.minor_submatrix(a, b)
+                out.append(S(f"C_{a + 1}{b + 1}", rf"(-1)^{{{a + 1}+{b + 1}}}\det{L(M)}={L(_nice(A.cofactor(a, b)))}"))
+    cm = A.cofactor_matrix()
+    out.append(S("Matriz de cofactores", L(_nice(cm))))
+    if which == "adjugate":
+        out.append(S("La adjunta es la transpuesta de la matriz de cofactores", rf"\operatorname{{adj}}(A)=C^T={L(_nice(cm.T))}"))
+        try:
+            out.append(S("Relación con la inversa", rf"A^{{-1}}=\dfrac{{1}}{{\det A}}\operatorname{{adj}}A,\quad \det A={L(_nice(A.det()))}"))
+        except Exception:
+            pass
+    return out
+
+
+def st_pinv(A):
+    out = [S("Pseudoinversa de Moore–Penrose")]
+    r = A.rank()
+    if r == A.cols:
+        out += [S("A tiene columnas independientes: A⁺ = (AᵀA)⁻¹Aᵀ", rf"A^TA={L(_nice(A.T * A))}"),
+                S("Inversa de AᵀA", rf"(A^TA)^{{-1}}={L(_nice((A.T * A).inv()))}")]
+    elif r == A.rows:
+        out += [S("A tiene filas independientes: A⁺ = Aᵀ(AAᵀ)⁻¹", rf"AA^T={L(_nice(A * A.T))}")]
+    else:
+        out.append(S(text="A no tiene rango completo: se usa la descomposición en valores singulares A = UΣVᵀ ⇒ A⁺ = VΣ⁺Uᵀ."))
+    out.append(S("Resultado", rf"A^+={L(_nice(A.pinv()))}"))
+    return out
+
+
+def st_cholesky(A):
+    Lm = A.cholesky()
+    return [S("Buscamos L triangular inferior con A = L·Lᵀ", r"L_{jj}=\sqrt{A_{jj}-\sum_{k<j}L_{jk}^2},\quad L_{ij}=\dfrac{A_{ij}-\sum_{k<j}L_{ik}L_{jk}}{L_{jj}}"),
+            S("Factor L", L(_nice(Lm))), S("Comprobación L·Lᵀ = A", rf"{L(_nice(Lm))}{L(_nice(Lm.T))}={L(_nice(Lm * Lm.T))}")]
+
+
+def st_svd(A):
+    out = [S("Los valores singulares son las raíces de los valores propios de AᵀA", rf"A^TA={L(_nice(A.T * A))}")]
+    ev = (A.T * A).eigenvals()
+    keys = _sorted_keys(ev.keys())
+    out.append(S("Valores propios de AᵀA", ",\\ ".join(rf"\lambda={L(_nice(k))}" for k in keys)))
+    out.append(S("σ = √λ", ",\\ ".join(rf"\sigma={L(_nice(sp.sqrt(k)))}" for k in keys)))
+    return out
+
+
+def st_nullity(A):
+    r = A.rank()
+    return [S("Teorema rango–nulidad: rango + nulidad = nº de columnas", rf"\operatorname{{rango}}={r},\quad n={A.cols}\ \Rightarrow\ \operatorname{{nulidad}}={A.cols - r}")]
+
+
+def st_kron(A, B):
+    return [S("Producto de Kronecker: cada entrada a_ij se reemplaza por el bloque a_ij·B", rf"A\otimes B=\begin{{pmatrix}}a_{{11}}B&\cdots\\ \vdots&\ddots\end{{pmatrix}}"),
+            S("Resultado", L(_nice(sp.kronecker_product(A, B))))]
+
+
+def st_hadamard(A, B):
+    return [S("Producto entrada por entrada: (A∘B)ᵢⱼ = aᵢⱼ·bᵢⱼ", L(A) + r"\circ" + L(B)),
+            S("Resultado", L(_nice(A.multiply_elementwise(B))))]
+
+
+def st_outer(u, v):
+    u, v = _col(u), _col(v)
+    return [S("Producto exterior u·vᵀ: entrada (i,j) = uᵢ·vⱼ", rf"{L(u)}{L(v.T)}"), S("Resultado", L(_nice(u * v.T)))]
+
+
+def st_triple(a, b, c):
+    M = Matrix.hstack(_col(a), _col(b), _col(c)).T
+    return [S("a·(b×c) = determinante de la matriz con filas a, b, c", L(M))] + st_det(M, "M")
+
+
+def st_distance(u, v):
+    return [S("Diferencia u − v", L(_nice(_col(u) - _col(v))))] + st_norm(_col(u) - _col(v))
+
+
+def st_normalize(v):
+    v = _col(v)
+    n = _nice(sp.sqrt(sum(sp.Abs(x) ** 2 for x in v)))
+    return [S("Norma", rf"\|v\|={L(n)}"), S("v/‖v‖", rf"\dfrac{{1}}{{{L(n)}}}{L(v)}={L(_nice(v / n))}")]
+
+
+def st_commutator(A, B):
+    return [S("AB", L(_nice(A * B))), S("BA", L(_nice(B * A))), S("[A,B] = AB − BA", L(_nice(A * B - B * A)))]
+
+
+def st_jordan(A):
+    P, J = A.jordan_form()
+    return st_eig(A) + [S("Forma de Jordan: un bloque por cada cadena de vectores propios generalizados",
+                          rf"P={L(_nice(P))},\qquad J={L(_nice(J))}")]
+
+
+def st_is(kind, *a):
+    A = a[0]
+    if kind == "symmetric":
+        return [S("A es simétrica si A = Aᵀ", rf"A^T={L(A.T)}"), S("Resultado", "A=A^T" if A == A.T else r"A\neq A^T")]
+    if kind == "orthogonal":
+        return [S("Q es ortogonal si QᵀQ = I", rf"Q^TQ={L(_nice(A.T * A))}")]
+    if kind == "invertible":
+        return st_det(A)
+    if kind == "diagonalizable":
+        return st_eig(A)
+    if kind == "positive_definite":
+        out = [S("Criterio de Sylvester: todos los menores principales deben ser positivos")]
+        for k in range(1, A.rows + 1):
+            out.append(S(f"Menor principal {k}×{k}", rf"\det={L(_nice(A[:k, :k].det()))}"))
+        return out
+    return []
+
+
+def st_independent(*vs):
+    M = Matrix.hstack(*[_col(v) for v in vs]) if len(vs) > 1 or not isinstance(vs[0], MatrixBase) else vs[0]
+    return [S("Los vectores son columnas de M; son independientes si rango(M) = nº de vectores", L(M))] + st_rank(M)
+
+
+def st_orthogonal_vectors(u, v):
+    return st_dot(u, v) + [S(text="Son ortogonales si el producto punto es 0.")]
+
+
+def st_ortho_basis(kind, *vs):
+    M = Matrix.hstack(*[_col(v) for v in vs]) if len(vs) > 1 else (vs[0] if isinstance(vs[0], MatrixBase) else Matrix([vs[0]]))
+    if kind == "ortho":
+        return [S("Complemento ortogonal = núcleo de Mᵀ (vectores como filas)", L(M.T))] + st_null(M.T)
+    return [S("Base del subespacio: columnas pivote de M", L(M))] + st_col(M)
+
+
 def explain(name, args, kw):
     a = [_coerce(x) for x in args]
     if a and _big(a[0]):
@@ -375,6 +929,29 @@ def explain(name, args, kw):
         "solve": lambda: (st_solve_linear(a[0], a[1]) if isinstance(a[0], MatrixBase) and len(a) > 1
                           else st_solve_scalar(*a)),
         "dsolve": lambda: st_dsolve(*a, **kw),
+        "diff": lambda: st_diff(*a), "integrate": lambda: st_integrate(*a),
+        "limit": lambda: st_limit(*(a[:3] + ([a[3]] if len(a) > 3 else []))),
+        "gradient": lambda: st_partials("gradient", a[0], a[1]), "hessian": lambda: st_partials("hessian", a[0], a[1]),
+        "jacobian": lambda: st_partials("jacobian", a[0], a[1]), "divergence": lambda: st_partials("divergence", a[0], a[1]),
+        "curl": lambda: st_partials("curl", a[0], a[1]),
+        "expm": lambda: st_expm(a[0]), "ode_system": lambda: st_ode_system(*a),
+        "expand": lambda: st_expand(a[0]), "factor": lambda: st_factor(a[0]), "simplify": lambda: st_simplify(a[0]),
+        "transpose": lambda: st_transpose(a[0]), "adjugate": lambda: st_cofactors(a[0], "adjugate"),
+        "cofactor_matrix": lambda: st_cofactors(a[0], "matrix"),
+        "minor": lambda: st_cofactors(a[0], "minor", int(a[1]), int(a[2])),
+        "cofactor": lambda: st_cofactors(a[0], "cofactor", int(a[1]), int(a[2])),
+        "pinv": lambda: st_pinv(a[0]), "cholesky": lambda: st_cholesky(a[0]),
+        "svd": lambda: st_svd(a[0]), "singular_values": lambda: st_svd(a[0]), "nullity": lambda: st_nullity(a[0]),
+        "rowspace": lambda: st_rref(a[0]), "left_nullspace": lambda: st_null(a[0].T), "echelon": lambda: st_rref(a[0]),
+        "kron": lambda: st_kron(a[0], a[1]), "hadamard": lambda: st_hadamard(a[0], a[1]),
+        "outer": lambda: st_outer(a[0], a[1]), "triple": lambda: st_triple(*a[:3]),
+        "distance": lambda: st_distance(a[0], a[1]), "normalize": lambda: st_normalize(a[0]),
+        "commutator": lambda: st_commutator(a[0], a[1]), "jordan": lambda: st_jordan(a[0]),
+        "is_symmetric": lambda: st_is("symmetric", a[0]), "is_orthogonal": lambda: st_is("orthogonal", a[0]),
+        "is_invertible": lambda: st_is("invertible", a[0]), "is_diagonalizable": lambda: st_is("diagonalizable", a[0]),
+        "is_positive_definite": lambda: st_is("positive_definite", a[0]),
+        "is_independent": lambda: st_independent(*a), "are_orthogonal": lambda: st_orthogonal_vectors(a[0], a[1]),
+        "ortho_complement": lambda: st_ortho_basis("ortho", *a), "basis": lambda: st_ortho_basis("basis", *a),
     }[name]
     return f()
 

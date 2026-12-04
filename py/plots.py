@@ -57,8 +57,7 @@ def _cl(a, nd=6):
 def _subs(e, kw):
     e = sp.sympify(e)
     if kw:
-        e = e.subs({sp.Symbol(k, real=True): v for k, v in kw.items()}).subs(
-            {sp.Symbol(k): v for k, v in kw.items()})
+        e = e.subs({s: kw[s.name] for s in e.free_symbols if s.name in kw})
     return e
 
 

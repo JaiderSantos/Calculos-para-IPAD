@@ -9,6 +9,7 @@ import functools
 import pickle
 import random
 import re
+import unicodedata
 import time
 
 import sympy as sp
@@ -593,7 +594,14 @@ def _declare(kind):
 CALLS: list = []
 STEP_NAMES = {"det", "trace", "inv", "rref", "rank", "nullspace", "colspace", "charpoly", "eigenvals",
               "eigenvects", "diagonalize", "lu", "dot", "cross", "norm", "angle", "proj",
-              "gram_schmidt", "qr", "solve", "dsolve"}
+              "gram_schmidt", "qr", "solve", "dsolve",
+              "diff", "integrate", "limit", "gradient", "hessian", "jacobian", "divergence", "curl",
+              "expm", "ode_system", "expand", "factor", "simplify", "transpose", "adjugate",
+              "cofactor_matrix", "minor", "cofactor", "pinv", "cholesky", "svd", "singular_values",
+              "nullity", "rowspace", "left_nullspace", "echelon", "kron", "hadamard", "outer", "triple",
+              "distance", "normalize", "commutator", "jordan", "is_symmetric", "is_orthogonal",
+              "is_invertible", "is_diagonalizable", "is_positive_definite", "is_independent",
+              "are_orthogonal", "ortho_complement", "basis"}
 
 
 def _recorder(name, f):
@@ -701,6 +709,42 @@ def _bracketize(s: str) -> str:
     return "".join(out)
 
 
+_DOT_RE = re.compile(rf"(?<![\w.])({_NAME})(?:(\.{{1,4}})(?![\w.(])|([\u0307\u0308]))?")
+_STR_RE = re.compile(r"(\"[^\"]*\"|'[^']*')")
+
+
+def _dot_notation(s: str) -> str:
+    """Notación de punto para la derivada temporal:  x.  ->  diff(x(t),t),   x..  ->  diff(x(t),t,2)
+    (también ẋ, ẍ).  En la misma sentencia, `x` a secas pasa a ser x(t).  No afecta a decimales (2.5),
+    métodos (A.T, x.subs) ni a textos entre comillas."""
+    if any(ord(c) > 0x1E00 and unicodedata.normalize("NFD", c)[1:] in ("\u0307", "\u0308") for c in s):
+        s = "".join(unicodedata.normalize("NFD", c) if unicodedata.normalize("NFD", c)[1:] in ("\u0307", "\u0308") else c
+                    for c in s)
+    if "." not in s and "\u0307" not in s and "\u0308" not in s:
+        return s
+    parts = _STR_RE.split(s)
+    names = set()
+    for i in range(0, len(parts), 2):
+        for m in _DOT_RE.finditer(parts[i]):
+            if m.group(2) or m.group(3):
+                names.add(m.group(1))
+    names.discard("t")
+    if not names:
+        return s
+
+    def rep(m):
+        name = m.group(1)
+        if name not in names:
+            return m.group(0)
+        if m.group(2) or m.group(3):
+            k = len(m.group(2)) if m.group(2) else (1 if m.group(3) == "\u0307" else 2)
+            return f"diff({name}(t),t{',' + str(k) if k > 1 else ''})"
+        return m.group(0) if re.match(r"\s*\(", m.string[m.end():]) else f"{name}(t)"
+    for i in range(0, len(parts), 2):
+        parts[i] = _DOT_RE.sub(rep, parts[i])
+    return "".join(parts)
+
+
 def split_statements(text: str):
     """Divide por ';' y saltos de línea fuera de paréntesis. ';' silencia la salida."""
     res, buf, depth = [], [], 0
@@ -750,8 +794,61 @@ _GREEK = {"α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "epsi
           "Ξ": "Xi", "Π": "Pi", "Σ": "Sigma", "Φ": "Phi", "Ψ": "Psi", "Ω": "Omega"}
 
 
+from sympy.printing.latex import LatexPrinter
+from sympy.core.function import AppliedUndef
+
+_DOTCMD = {1: "dot", 2: "ddot", 3: "dddot", 4: "ddddot"}
+
+
+def _is_time(s):
+    return isinstance(s, sp.Symbol) and s.name == "t"
+
+
+class _TexPrinter(LatexPrinter):
+    """LaTeX con notación de Newton: dx/dt -> \\dot{x}, d²x/dt² -> \\ddot{x}."""
+    dotnames: set = set()
+
+    def _print_Derivative(self, e):
+        vc = e.variable_count
+        if (len(vc) == 1 and _is_time(vc[0][0]) and 1 <= vc[0][1] <= 4
+                and isinstance(e.expr, AppliedUndef) and len(e.expr.args) == 1 and _is_time(e.expr.args[0])):
+            return "\\%s{%s}" % (_DOTCMD[int(vc[0][1])], self._print(e.expr.func))
+        return super()._print_Derivative(e)
+
+    def _print_Function(self, expr, exp=None):
+        if (isinstance(expr, AppliedUndef) and len(expr.args) == 1 and _is_time(expr.args[0])
+                and expr.func.__name__ in self.dotnames):
+            nm = self._print(expr.func)
+            return nm if exp is None else "%s^{%s}" % (nm, exp)
+        return super()._print_Function(expr, exp)
+
+
+def _dotnames(x) -> set:
+    out = set()
+    try:
+        for d in sp.preorder_traversal(x):
+            if isinstance(d, sp.Derivative):
+                vc = d.variable_count
+                if (len(vc) == 1 and _is_time(vc[0][0]) and isinstance(d.expr, AppliedUndef)
+                        and len(d.expr.args) == 1 and _is_time(d.expr.args[0])):
+                    out.add(d.expr.func.__name__)
+    except Exception:
+        pass
+    return out
+
+
+def _latex(x, **kw) -> str:
+    if isinstance(x, (sp.Basic, MatrixBase)):
+        dn = _dotnames(x)
+        if dn:
+            p = _TexPrinter(kw or None)
+            p.dotnames = dn
+            return p.doprint(x)
+    return sp.latex(x, **kw)
+
+
 def _tex(x) -> str:
-    out = sp.latex(x)
+    out = _latex(x)
     for ch, name in _GREEK.items():
         out = out.replace(ch, "\\" + name + " ")
     return out
@@ -771,6 +868,7 @@ class Session:
 
     # ---- parseo y evaluación ----
     def _preprocess(self, s: str) -> str:
+        s = _dot_notation(s)
         for a, b in _UNI.items():
             s = s.replace(a, b)
         s = re.sub(r"√\s*\(", "sqrt(", s)
@@ -1036,11 +1134,11 @@ class Session:
                     d.update(kind="vector" if c == 1 else ("fila" if r == 1 else "matriz"),
                              shape=f"{r}×{c}", rows=r, cols=c, editable=True,
                              entries=[[sp.sstr(v[i, j]) for j in range(c)] for i in range(r)],
-                             preview=sp.sstr(v.tolist())[:200], latex=sp.latex(v))
+                             preview=sp.sstr(v.tolist())[:200], latex=_latex(v))
                 elif isinstance(v, bool):
                     d.update(kind="booleano", shape="", preview=str(v))
                 elif isinstance(v, sp.Basic):
-                    d.update(kind="escalar", shape="", preview=sp.sstr(v)[:200], latex=sp.latex(v))
+                    d.update(kind="escalar", shape="", preview=sp.sstr(v)[:200], latex=_latex(v))
                 else:
                     d.update(shape="", preview=str(v)[:200])
             except Exception:
