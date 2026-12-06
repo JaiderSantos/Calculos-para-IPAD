@@ -47,3 +47,9 @@ LIMITACIONES
 EDITOR VISUAL (estilo Word)
 Botón «∑ Visual» en la cabecera. Escribe / para fracción, ^ exponente, sqrt, int, sum, lim, o usa la paleta. Abajo ves el comando equivalente.
 Archivos nuevos: latex2expr.js, visual.js, mathlive/ (MathLive, licencia MIT). CACHE del service worker = algebra-v4.
+
+NOVEDADES (última revisión)
+- Panel «Funciones» corregido (no abría en el iPad); categorías plegables.
+- Botones rápidos sobre la barra: en modo visual se ocultan (el editor tiene su propia paleta con iconos).
+- Cabecera compacta en teléfono (botón ⚙ para las opciones).
+- Service worker: ahora las actualizaciones de la app se ven sin borrar la caché (red primero, caché sin conexión). CACHE = algebra-v8.
