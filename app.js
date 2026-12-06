@@ -217,6 +217,7 @@ const cmdHL = $("cmdhl");
 function paintHL() { rainbow(cmd.value + "\n", cmdHL); cmdHL.scrollTop = cmd.scrollTop; }
 function autosize() { cmd.style.height = "auto"; cmd.style.height = Math.min(cmd.scrollHeight, 140) + "px"; cmd.style.overflowY = cmd.scrollHeight > 140 ? "auto" : "hidden"; paintHL(); }
 function insertText(t, close) {
+  if (typeof VIS !== "undefined" && VIS.active) VIS.toggle(false);      // desde el editor visual se vuelve a la línea de texto
   const s = cmd.selectionStart, e = cmd.selectionEnd, v = cmd.value;
   const mid = close ? v.slice(s, e) : "";
   cmd.value = v.slice(0, s) + t + mid + (close || "") + v.slice(e);
@@ -336,6 +337,7 @@ $("bEx").onclick = () => { $("exSheet").hidden = false; };
 $("exClose").onclick = () => { $("exSheet").hidden = true; };
 $("exSheet").addEventListener("click", e => { if (e.target === $("exSheet")) $("exSheet").hidden = true; });
 $("bHelp").onclick = () => submit("help");
+$("bOpts").onclick = () => document.querySelector("header").classList.toggle("showopts");
 $("bClear").onclick = clearScreen;
 
 /* ---------------------------------------------------------------- opciones */

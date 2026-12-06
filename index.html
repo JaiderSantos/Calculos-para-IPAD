@@ -20,6 +20,9 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--
 #app{display:flex;flex-direction:column;height:100%;height:calc(100dvh - var(--kb,0px));padding-top:env(safe-area-inset-top)}
 header{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 header .brand{font-weight:700;color:var(--accent);margin-right:6px}
+#opts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#bOpts{display:none}
+@media (max-width:760px){#bOpts{display:inline-block}header{gap:5px;padding:6px 8px}header .brand{display:none}#opts{display:none;width:100%;order:9;padding:4px 2px}header.showopts #opts{display:flex}}
 header label{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);white-space:nowrap}
 header input[type=number]{width:52px;font-size:14px;padding:3px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
 button{font:inherit;color:var(--fg);background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
@@ -51,8 +54,11 @@ main{flex:1;display:flex;min-height:0;position:relative}
 body.dark .b0{color:#ff8787}body.dark .b1{color:#ffc078}body.dark .b2{color:#8ce99a}body.dark .b3{color:#74c0fc}body.dark .b4{color:#b197fc}body.dark .b5{color:#f783ac}body.dark .bx{color:#ff6b6b}
 .b0,.b1,.b2,.b3,.b4,.b5,.bx{font-weight:700}
 #vwrap{flex:1;min-width:0}
-#vtools{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
-.vt{flex:0 0 auto;min-width:38px;padding:6px 9px;font-size:15px}
+#vtools{display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:6px 10px 2px;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch}
+.vt{flex:0 0 auto;min-width:44px;height:42px;padding:0 10px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;overflow:visible;line-height:1}
+.vt .katex{font-size:1.3em}
+.vt.txt{font-size:14px;white-space:nowrap}
+#vtools::-webkit-scrollbar{display:none}
 #bVis.on{background:var(--accent);color:#fff}
 #vfield{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:2px 6px}
 #vfield:focus-within{border-color:var(--accent)}
@@ -116,7 +122,7 @@ code.tex{display:block;margin:2px 0 0 14px;color:var(--muted);font-size:12px;fon
 @media (max-width:1099px){
   .panel{position:absolute;top:0;bottom:0;z-index:20;box-shadow:0 0 20px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .2s}
   #funcs{right:0;transform:translateX(105%)}
-  .panel.open{transform:none}
+  .panel.open,#funcs.open{transform:none}
 }
 @media (min-width:1100px){ .onlynarrow{display:none} }
 </style>
@@ -129,11 +135,14 @@ code.tex{display:block;margin:2px 0 0 14px;color:var(--muted);font-size:12px;fon
   <button id="bFuncs" class="onlynarrow">Funciones</button>
   <button id="bEx">Ejemplos</button>
   <button id="bHelp">Ayuda</button>
-  <label><input type="checkbox" id="oDec"> Decimales</label>
-  <input type="number" id="oDigits" min="2" max="50" value="6" title="Dígitos">
-  <label><input type="checkbox" id="oTex"> Ver LaTeX</label>
-  <label><input type="checkbox" id="oReal" checked> Símbolos reales</label>
   <button id="bVis" title="Editor visual de ecuaciones (como Word)">∑ Visual</button>
+  <button id="bOpts" class="onlynarrow" title="Opciones">⚙</button>
+  <div id="opts">
+   <label><input type="checkbox" id="oDec"> Decimales</label>
+   <input type="number" id="oDigits" min="2" max="50" value="6" title="Dígitos">
+   <label><input type="checkbox" id="oTex"> Ver LaTeX</label>
+   <label><input type="checkbox" id="oReal" checked> Símbolos reales</label>
+  </div>
   <button id="bTheme" title="Tema claro/oscuro">◐</button>
   <button id="bClear" title="Limpiar pantalla">Limpiar</button>
  </header>
@@ -148,10 +157,11 @@ code.tex{display:block;margin:2px 0 0 14px;color:var(--muted);font-size:12px;fon
    <div id="status">Iniciando…</div>
    <div id="sugg"></div>
    <div id="keys"></div>
+   <div id="vtools" style="display:none"></div>
    <div id="inputbar">
     <button id="bHist" title="Comando anterior">↑</button>
     <div id="cmdwrap"><div id="cmdhl" aria-hidden="true"></div><textarea id="cmd" rows="1" placeholder="Ej.:  A = [[a,b],[c,d]]   ·   det(A)" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></textarea></div>
-    <div id="vwrap" style="display:none"><div id="vtools"></div><div id="vfield"></div><div id="vprev"></div></div>
+    <div id="vwrap" style="display:none"><div id="vfield"></div><div id="vprev"></div></div>
     <button id="go" class="primary">Calcular</button>
    </div>
   </section>
